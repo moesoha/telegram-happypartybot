@@ -31,34 +31,43 @@ module.exports=async function (是否无码=false){
 
 	let $=cheerio.load(车次列表页面.body);
 	let 今天和昨天的新上车架的车=[];
-	$('body').find('div.container-fluid').find('div#waterfall').children('div.item').each(function (){
-		if(!是否无码){
-			if($(this).find("button[title='包含最新出種的磁力連結']").text()=='今日新種'){
-				今天和昨天的新上车架的车.push({
-					bango: $($(this).find('date')[0]).text(),
-					name: $(this).find('img').attr('title'),
-					when: "today"
-				});
-				//console.log('got one: '+$($(this).find('date')[0]).text());
-			}else if($(this).find("button[title='包含最新出種的磁力連結']").text()=='昨日新種'){
-				今天和昨天的新上车架的车.push({
-					bango: $($(this).find('date')[0]).text(),
-					name: $(this).find('img').attr('title'),
-					when: "yesterday"
-				});
-				//console.log('got one: '+$($(this).find('date')[0]).text());
-			}
-		}else{
-			if($(this).find("button[title='包含最新出種的磁力連結']").text()=='本週新種'){
-				今天和昨天的新上车架的车.push({
-					bango: $($(this).find('date')[0]).text(),
-					name: $(this).find('img').attr('title'),
-					when: "week"
-				});
-				//console.log('got one: '+$($(this).find('date')[0]).text());
-			}
-		}
-	});
+    const titleText = (el) => $(el).text().trim();
+    const isToday = (t) => ['今日新種','今日新种','Today'].includes(t);
+    const isYesterday = (t) => ['昨日新種','昨日新种','Yesterday'].includes(t);
+    const isWeek = (t) => ['本週新種','本周新种','This week'].includes(t);
+
+    $('body').find('div.container-fluid').find('div#waterfall').children('div.item').each(function (){
+        const label = titleText($(this).find("button[title='包含最新出種的磁力連結']"));
+        const bango = $($(this).find('date')[0]).text() || $(this).find('.photo-info date').text();
+        const name = $(this).find('img').attr('title') || $(this).find('.photo-info a').attr('title');
+
+        if(!是否无码){
+            if(isToday(label)){
+                今天和昨天的新上车架的车.push({
+                    bango: bango,
+                    name: name,
+                    when: "today"
+                });
+                //console.log('got one: '+$($(this).find('date')[0]).text());
+            }else if(isYesterday(label)){
+                今天和昨天的新上车架的车.push({
+                    bango: bango,
+                    name: name,
+                    when: "yesterday"
+                });
+                //console.log('got one: '+$($(this).find('date')[0]).text());
+            }
+        }else{
+            if(isWeek(label)){
+                今天和昨天的新上车架的车.push({
+                    bango: bango,
+                    name: name,
+                    when: "week"
+                });
+                //console.log('got one: '+$($(this).find('date')[0]).text());
+            }
+        }
+    });
 
 	return(今天和昨天的新上车架的车);
 };

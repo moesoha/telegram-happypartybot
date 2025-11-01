@@ -9,11 +9,10 @@ Soha Jin
 
 require('colors');
 var _config=require('./config');
-var Telegraf=require('telegraf');
-var Telegram=require('telegraf/telegram');
+var { Telegraf, Telegram } = require('telegraf');
 var fs=require('fs'),path=require('path');
 
-const bot=new Telegraf(_config.botToken),tg=new Telegram(_config.botToken);
+const bot=new Telegraf(_config.botToken),tg=bot.telegram;
 
 let me;
 let commandList={};
@@ -33,10 +32,18 @@ tg.getMe().then(function (data){
 
 		let regFunc=function (context){
 			context.botBasicInfo=me;
+			// Bind context methods to preserve `this` when destructured in handlers
+			if (typeof context.reply === 'function') context.reply = context.reply.bind(context);
+			if (typeof context.replyWithPhoto === 'function') context.replyWithPhoto = context.replyWithPhoto.bind(context);
+			// In Telegraf v4, ensure markdown reply exists; fallback to parse_mode
+			if (typeof context.replyWithMarkdown === 'function') {
+				context.replyWithMarkdown = context.replyWithMarkdown.bind(context);
+			} else {
+				context.replyWithMarkdown = (text, extra = {}) => context.reply(text, { parse_mode: 'Markdown', ...extra });
+			}
 			fun(context);
 		};
-		bot.command(`/${cmd}`,regFunc);
-		bot.command(`/${cmd}@${me.username}`,regFunc);
+		bot.command(cmd,regFunc);
 	});
 
 	bot.on('inline_query',function ({inlineQuery,answerInlineQuery}){
@@ -61,6 +68,14 @@ tg.getMe().then(function (data){
 
 	bot.start(function (context){
 		context.botBasicInfo=me;
+		// Bind context methods for start-command flow as well
+		if (typeof context.reply === 'function') context.reply = context.reply.bind(context);
+		if (typeof context.replyWithPhoto === 'function') context.replyWithPhoto = context.replyWithPhoto.bind(context);
+		if (typeof context.replyWithMarkdown === 'function') {
+			context.replyWithMarkdown = context.replyWithMarkdown.bind(context);
+		} else {
+			context.replyWithMarkdown = (text, extra = {}) => context.reply(text, { parse_mode: 'Markdown', ...extra });
+		}
 		let {message}=context;
 		if(message){
 			let cmd="";
@@ -83,7 +98,7 @@ tg.getMe().then(function (data){
 		}
 	});
 
-	bot.startPolling();
+	bot.launch();
 	console.log('TelegramBot started.');	
 }).catch(function (e){
 	console.error(e);

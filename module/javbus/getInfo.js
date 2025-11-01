@@ -9,6 +9,7 @@ Soha Jin
 
 const 调度台=require('./request');
 const cheerio=require('cheerio');
+const baseurl=require('./request').baseUrl;
 
 module.exports=async function (车次){
 	let 车次信息页面;
@@ -40,7 +41,13 @@ module.exports=async function (车次){
 		tag: []
 	};
 
-	车次基本信息.cover=$(车次封面相框).find('img').attr('src');
+	let coverSrc = $(车次封面相框).find('img').attr('src');
+	// 将相对路径转换为完整URL
+	if (coverSrc && coverSrc.startsWith('/')) {
+		车次基本信息.cover = baseurl + coverSrc;
+	} else {
+		车次基本信息.cover = coverSrc;
+	}
 	let 获取车架号的相对地址="";
 	try{
 		获取车架号的相对地址="/ajax/uncledatoolsbyajax.php?gid="+原始HTML.match(/var gid = (.+?);/)[1]+"&lang=en&uc="+原始HTML.match(/var uc = (.+?);/)[1];
