@@ -9,6 +9,7 @@ Soha Jin
 
 const magnetUri=require('magnet-uri');
 let javbus=require('../javbus');
+const 调度台=require('../javbus/request');
 
 let returnYMD=function (date){
 	return `${date.getFullYear()}-${date.getMonth().toString().padStart(2,'0')}-${date.getDate().toString().padStart(2,'0')}`;
@@ -64,7 +65,49 @@ module.exports=async function ({message,reply,replyWithMarkdown,replyWithPhoto})
 		replyContent+=`标签: ${info.tag.join(', ')} \r\n`;
 		replyContent+='======================== \r\n';
 		replyContent+=magnetHashSection;
-		replyWithPhoto(info.cover);
+		
+        // 尝试以文件上传方式发送图片，避免 Telegram 服务器直连失败
+        try {
+            if (info.cover) {
+                // 详情页 URL 作为 Referer，这样更贴近正常浏览器行为
+                const detailUrl = `${调度台.baseUrl}/${info.bango || args[1]}`;
+
+                const commonHeaders = {
+                    Referer: detailUrl,
+                    Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8'
+                };
+
+                let requestOptions;
+                const cover = info.cover;
+                if (cover.startsWith('http')) {
+                    if (cover.startsWith(调度台.baseUrl)) {
+                        // 同域的绝对地址：改为相对路径以兼容默认 baseUrl
+                        const rel = cover.slice(调度台.baseUrl.length);
+                        requestOptions = { uri: rel, method: 'GET', encoding: null, headers: commonHeaders };
+                    } else {
+                        // 跨域的绝对地址：直接使用 url，并显式取消 baseUrl 影响
+                        requestOptions = { url: cover, method: 'GET', encoding: null, headers: commonHeaders, baseUrl: undefined };
+                    }
+                } else {
+                    // 已是相对路径
+                    requestOptions = { uri: cover, method: 'GET', encoding: null, headers: commonHeaders };
+                }
+
+                const resp = await 调度台(requestOptions);
+                const buffer = resp.body;
+                if (buffer && Buffer.isBuffer(buffer)) {
+                    await replyWithPhoto({ source: buffer });
+                } else {
+                    throw new Error('封面响应内容不是二进制图片');
+                }
+            } else {
+                reply('⚠️ 封面图片暂时无法显示');
+            }
+        } catch (photoError) {
+            console.warn('发送图片失败:', photoError.statusCode || photoError.message);
+            reply('⚠️ 封面图片发送失败，但信息如下：');
+        }
+		
 		replyWithMarkdown(replyContent);
 	}catch(锅){
 		reply('出锅了! 请联系开发者orz');
